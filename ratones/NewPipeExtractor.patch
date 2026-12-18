@@ -1,0 +1,371 @@
+diff --git a/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/ClientsConstants.java b/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/ClientsConstants.java
+index fbbc929..7549b45 100644
+--- a/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/ClientsConstants.java
++++ b/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/ClientsConstants.java
+@@ -43,4 +43,18 @@ final class ClientsConstants {
+     // See https://theapplewiki.com/wiki/Firmware/Apple_Vision/26.x
+     static final String VISIONOS_VERSION = "26.6.0.23O770";
+     static final String VISIONOS_USER_AGENT_VERSION = "26_6_0";
++
++    // IOS_PRODUCER client fields
++    // This client serves videos made for kids, which the VISIONOS client answers as unplayable,
++    // and needs neither a poToken nor the JavaScript player; it only returns H.264 and AAC
++    // streams
++    // The values are the ones of the ios_producer client of yt-dlp, see
++    // https://github.com/yt-dlp/yt-dlp/blob/master/yt_dlp/extractor/youtube/_base.py
++
++    static final String IOS_PRODUCER_CLIENT_ID = "92";
++    static final String IOS_PRODUCER_CLIENT_NAME = "IOS_PRODUCER";
++    static final String IOS_PRODUCER_CLIENT_VERSION = "0.147.945";
++    static final String IOS_PRODUCER_DEVICE_MODEL = "iPhone16,2";
++    static final String IOS_PRODUCER_OS_VERSION = "18.3.2.22D82";
++    static final String IOS_PRODUCER_USER_AGENT_VERSION = "18_3_2";
+ }
+diff --git a/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/InnertubeClientRequestInfo.java b/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/InnertubeClientRequestInfo.java
+index 1fe7348..c9d77e4 100644
+--- a/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/InnertubeClientRequestInfo.java
++++ b/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/InnertubeClientRequestInfo.java
+@@ -4,6 +4,11 @@ import javax.annotation.Nonnull;
+ import javax.annotation.Nullable;
+ 
+ import static org.schabi.newpipe.extractor.services.youtube.ClientsConstants.DESKTOP_CLIENT_PLATFORM;
++import static org.schabi.newpipe.extractor.services.youtube.ClientsConstants.IOS_PRODUCER_CLIENT_ID;
++import static org.schabi.newpipe.extractor.services.youtube.ClientsConstants.IOS_PRODUCER_CLIENT_NAME;
++import static org.schabi.newpipe.extractor.services.youtube.ClientsConstants.IOS_PRODUCER_CLIENT_VERSION;
++import static org.schabi.newpipe.extractor.services.youtube.ClientsConstants.IOS_PRODUCER_DEVICE_MODEL;
++import static org.schabi.newpipe.extractor.services.youtube.ClientsConstants.IOS_PRODUCER_OS_VERSION;
+ import static org.schabi.newpipe.extractor.services.youtube.ClientsConstants.MOBILE_CLIENT_PLATFORM;
+ import static org.schabi.newpipe.extractor.services.youtube.ClientsConstants.VISIONOS_CLIENT_ID;
+ import static org.schabi.newpipe.extractor.services.youtube.ClientsConstants.VISIONOS_CLIENT_NAME;
+@@ -116,4 +121,14 @@ public final class InnertubeClientRequestInfo {
+                 new InnertubeClientRequestInfo.DeviceInfo(MOBILE_CLIENT_PLATFORM, "Apple",
+                         VISIONOS_DEVICE_MODEL, "visionOS", VISIONOS_VERSION, -1));
+     }
++
++    @Nonnull
++    public static InnertubeClientRequestInfo ofIosProducerClient() {
++        return new InnertubeClientRequestInfo(
++                new InnertubeClientRequestInfo.ClientInfo(IOS_PRODUCER_CLIENT_NAME,
++                        IOS_PRODUCER_CLIENT_VERSION, IOS_PRODUCER_CLIENT_ID, WATCH_CLIENT_SCREEN,
++                        null),
++                new InnertubeClientRequestInfo.DeviceInfo(MOBILE_CLIENT_PLATFORM, "Apple",
++                        IOS_PRODUCER_DEVICE_MODEL, "iPhone", IOS_PRODUCER_OS_VERSION, -1));
++    }
+ }
+diff --git a/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/YoutubeParsingHelper.java b/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/YoutubeParsingHelper.java
+index d55a584..5efdb25 100644
+--- a/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/YoutubeParsingHelper.java
++++ b/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/YoutubeParsingHelper.java
+@@ -22,6 +22,9 @@ package org.schabi.newpipe.extractor.services.youtube;
+ 
+ import static org.schabi.newpipe.extractor.NewPipe.getDownloader;
+ import static org.schabi.newpipe.extractor.services.youtube.ClientsConstants.DESKTOP_CLIENT_PLATFORM;
++import static org.schabi.newpipe.extractor.services.youtube.ClientsConstants.IOS_PRODUCER_CLIENT_VERSION;
++import static org.schabi.newpipe.extractor.services.youtube.ClientsConstants.IOS_PRODUCER_DEVICE_MODEL;
++import static org.schabi.newpipe.extractor.services.youtube.ClientsConstants.IOS_PRODUCER_USER_AGENT_VERSION;
+ import static org.schabi.newpipe.extractor.services.youtube.ClientsConstants.VISIONOS_CLIENT_VERSION;
+ import static org.schabi.newpipe.extractor.services.youtube.ClientsConstants.VISIONOS_DEVICE_MODEL;
+ import static org.schabi.newpipe.extractor.services.youtube.ClientsConstants.VISIONOS_USER_AGENT_VERSION;
+@@ -1097,6 +1100,24 @@ public final class YoutubeParsingHelper {
+                 + ")";
+     }
+ 
++    /**
++     * Get the user-agent string used as the user-agent for InnerTube requests with the
++     * {@code IOS_PRODUCER} client.
++     *
++     * <p>
++     * Unlike the one of the visionOS client, it contains no country code, like the user-agent
++     * yt-dlp uses for this client.
++     * </p>
++     *
++     * @return the user-agent used for InnerTube requests with the {@code IOS_PRODUCER} client
++     */
++    @Nonnull
++    public static String getIosProducerUserAgent() {
++        return "com.google.ios.youtubeproducer/" + IOS_PRODUCER_CLIENT_VERSION + " ("
++                + IOS_PRODUCER_DEVICE_MODEL + "; U; CPU iOS " + IOS_PRODUCER_USER_AGENT_VERSION
++                + " like Mac OS X;)";
++    }
++
+     /**
+      * Returns a {@link Map} containing the required YouTube Music headers.
+      */
+diff --git a/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/YoutubeStreamHelper.java b/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/YoutubeStreamHelper.java
+index ad60ca2..640dcec 100644
+--- a/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/YoutubeStreamHelper.java
++++ b/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/YoutubeStreamHelper.java
+@@ -25,6 +25,7 @@ import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
+ import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.YOUTUBEI_V1_URL;
+ import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.generateTParameter;
+ import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.getClientVersion;
++import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.getIosProducerUserAgent;
+ import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.getValidJsonResponseBody;
+ import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.getVisionOsUserAgent;
+ import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.getYouTubeHeaders;
+@@ -75,12 +76,32 @@ public final class YoutubeStreamHelper {
+                                                        @Nonnull final String videoId,
+                                                        @Nonnull final String cpn)
+             throws IOException, ExtractionException {
+-        final InnertubeClientRequestInfo innertubeClientRequestInfo =
+-                InnertubeClientRequestInfo.ofVisionOsClient();
++        return getAppleClientPlayerResponse(InnertubeClientRequestInfo.ofVisionOsClient(),
++                getVisionOsUserAgent(localization), contentCountry, localization, videoId, cpn);
++    }
++
++    /**
++     * Get the player response of the {@code IOS_PRODUCER} client, which serves videos made for
++     * kids without requiring a poToken.
++     */
++    public static JsonObject getIosProducerPlayerResponse(
++            @Nonnull final ContentCountry contentCountry,
++            @Nonnull final Localization localization,
++            @Nonnull final String videoId,
++            @Nonnull final String cpn) throws IOException, ExtractionException {
++        return getAppleClientPlayerResponse(InnertubeClientRequestInfo.ofIosProducerClient(),
++                getIosProducerUserAgent(), contentCountry, localization, videoId, cpn);
++    }
+ 
+-        final Map<String, List<String>> headers = Map.of("User-Agent",
+-                List.of(getVisionOsUserAgent(localization)), "X-Goog-Api-Format-Version",
+-                List.of("2"));
++    private static JsonObject getAppleClientPlayerResponse(
++            @Nonnull final InnertubeClientRequestInfo innertubeClientRequestInfo,
++            @Nonnull final String userAgent,
++            @Nonnull final ContentCountry contentCountry,
++            @Nonnull final Localization localization,
++            @Nonnull final String videoId,
++            @Nonnull final String cpn) throws IOException, ExtractionException {
++        final Map<String, List<String>> headers = Map.of("User-Agent", List.of(userAgent),
++                "X-Goog-Api-Format-Version", List.of("2"));
+ 
+         // We must always pass a valid visitorData to get valid player responses, which needs to be
+         // got from YouTube
+diff --git a/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/extractors/YoutubeStreamExtractor.java b/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/extractors/YoutubeStreamExtractor.java
+index a58c222..f909cfc 100644
+--- a/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/extractors/YoutubeStreamExtractor.java
++++ b/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/extractors/YoutubeStreamExtractor.java
+@@ -125,7 +125,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
+     private JsonObject nextResponse;
+ 
+     @Nullable
+-    private JsonObject visionOsStreamingData;
++    private JsonObject playerStreamingData;
+ 
+     private JsonObject videoPrimaryInfoRenderer;
+     private JsonObject videoSecondaryInfoRenderer;
+@@ -135,11 +135,11 @@ public class YoutubeStreamExtractor extends StreamExtractor {
+     private int ageLimit = -1;
+     private StreamType streamType;
+ 
+-    // We need to store the contentPlaybackNonces because we need to append them to videoplayback
++    // We need to store the contentPlaybackNonce because we need to append it to videoplayback
+     // URLs (with the cpn parameter).
+-    // Also because a nonce should be unique, it should be different between clients used, so
+-    // three different strings are used.
+-    private String visionOsCpn;
++    // It is the one sent in the request of the client whose player response is used: a nonce
++    // should be unique, so a new one is generated for each client asked.
++    private String playerCpn;
+     @Nullable
+     private String liveChatContinuation;
+ 
+@@ -319,7 +319,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
+             return Long.parseLong(duration);
+         } catch (final Exception e) {
+             return getDurationFromFirstAdaptiveFormat(Collections.singletonList(
+-                    visionOsStreamingData));
++                    playerStreamingData));
+         }
+     }
+ 
+@@ -620,7 +620,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
+         // response
+         return getManifestUrl(
+                 "hls",
+-                List.of(new Pair<>(visionOsStreamingData, null)),
++                List.of(new Pair<>(playerStreamingData, null)),
+                 "");
+     }
+ 
+@@ -831,7 +831,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
+         final Localization localization = getExtractorLocalization();
+         final ContentCountry contentCountry = getExtractorContentCountry();
+ 
+-        fetchVisionOsClient(localization, contentCountry, videoId);
++        fetchPlayerResponse(localization, contentCountry, videoId);
+         setStreamType();
+ 
+         fetchWebClientMetadataAndSetThumbnails(localization, contentCountry, videoId);
+@@ -866,11 +866,13 @@ public class YoutubeStreamExtractor extends StreamExtractor {
+         }
+     }
+ 
+-    private static void checkPlayabilityStatus(@Nonnull final JsonObject playabilityStatus)
++    // Return false only for an unclassified UNPLAYABLE response on the first attempt.
++    private static boolean checkPlayabilityStatus(@Nonnull final JsonObject playabilityStatus,
++                                                  final boolean allowFallback)
+             throws ParsingException {
+         final String status = playabilityStatus.getString("status");
+         if (status == null || status.equalsIgnoreCase("ok")) {
+-            return;
++            return true;
+         }
+ 
+         final String reason = playabilityStatus.getString("reason");
+@@ -923,24 +925,53 @@ public class YoutubeStreamExtractor extends StreamExtractor {
+             }
+         }
+ 
++        if (allowFallback && status.equalsIgnoreCase("unplayable")) {
++            return false;
++        }
+         throw new ContentNotAvailableException("Got error " + status + ": \"" + reason + "\"");
+     }
+ 
+-    private void fetchVisionOsClient(@Nonnull final Localization localization,
++    /**
++     * Fetch the player response from which the streams, the captions and the video details are
++     * extracted.
++     *
++     * <p>
++     * The {@code VISIONOS} client is asked first. It does not serve videos made for kids: it
++     * answers them with the {@code UNPLAYABLE} status and a generic reason, and nothing in its
++     * response reliably identifies them. Try {@code IOS_PRODUCER} once for that generic error.
++     * Known restrictions and login prompts retain their original exceptions without a retry.
++     * </p>
++     *
++     * <p>
++     * The {@code IOS_PRODUCER} client only returns H.264 video streams, up to 1080p, and AAC
++     * audio streams, and returns neither captions nor storyboards, so it is not used for videos
++     * the {@code VISIONOS} client serves.
++     * </p>
++     */
++    private void fetchPlayerResponse(@Nonnull final Localization localization,
+                                      @Nonnull final ContentCountry contentCountry,
+                                      @Nonnull final String videoId) throws IOException,
+             ExtractionException {
+-        visionOsCpn = generateContentPlaybackNonce();
+-
+-        playerResponse = YoutubeStreamHelper.getVisionOsPlayerResponse(contentCountry,
+-                localization, videoId, visionOsCpn);
+-
+-        checkPlayabilityStatus(playerResponse.getObject(PLAYABILITY_STATUS));
++        playerCpn = generateContentPlaybackNonce();
++        final JsonObject visionOsPlayerResponse = YoutubeStreamHelper.getVisionOsPlayerResponse(
++                contentCountry, localization, videoId, playerCpn);
++
++        final String clientName;
++        if (checkPlayabilityStatus(visionOsPlayerResponse.getObject(PLAYABILITY_STATUS), true)) {
++            playerResponse = visionOsPlayerResponse;
++            clientName = "VISIONOS";
++        } else {
++            playerCpn = generateContentPlaybackNonce();
++            playerResponse = YoutubeStreamHelper.getIosProducerPlayerResponse(contentCountry,
++                    localization, videoId, playerCpn);
++            checkPlayabilityStatus(playerResponse.getObject(PLAYABILITY_STATUS), false);
++            clientName = "IOS_PRODUCER";
++        }
+         if (isPlayerResponseNotValid(playerResponse, videoId)) {
+-            throw new ExtractionException("VISIONOS player response is not valid");
++            throw new ExtractionException(clientName + " player response is not valid");
+         }
+ 
+-        visionOsStreamingData = playerResponse.getObject(STREAMING_DATA);
++        playerStreamingData = playerResponse.getObject(STREAMING_DATA);
+ 
+         playerCaptionsTracklistRenderer = playerResponse.getObject(CAPTIONS)
+                 .getObject(PLAYER_CAPTIONS_TRACKLIST_RENDERER);
+@@ -1073,7 +1104,7 @@ public class YoutubeStreamExtractor extends StreamExtractor {
+             final List<T> streamList = new ArrayList<>();
+ 
+             java.util.stream.Stream.of(
+-                    new Pair<>(visionOsStreamingData, new Pair<>(visionOsCpn, (String) null)))
++                    new Pair<>(playerStreamingData, new Pair<>(playerCpn, (String) null)))
+                     .flatMap(pair -> getStreamsFromStreamingDataKey(
+                             videoId,
+                             pair.getFirst(),
+diff --git a/extractor/src/test/java/org/schabi/newpipe/extractor/services/youtube/stream/RatonesPlaybackTest.java b/extractor/src/test/java/org/schabi/newpipe/extractor/services/youtube/stream/RatonesPlaybackTest.java
+new file mode 100644
+index 0000000..c5e18f1
+--- /dev/null
++++ b/extractor/src/test/java/org/schabi/newpipe/extractor/services/youtube/stream/RatonesPlaybackTest.java
+@@ -0,0 +1,78 @@
++package org.schabi.newpipe.extractor.services.youtube.stream;
++
++import static org.junit.jupiter.api.Assertions.assertTrue;
++import static org.schabi.newpipe.extractor.ServiceList.YouTube;
++import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.getIosProducerUserAgent;
++import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.getVisionOsUserAgent;
++
++import org.junit.jupiter.api.Test;
++import org.schabi.newpipe.extractor.localization.ContentCountry;
++import org.schabi.newpipe.extractor.localization.Localization;
++import org.schabi.newpipe.extractor.services.youtube.InitYoutubeTest;
++
++import java.net.HttpURLConnection;
++import java.net.URI;
++
++class RatonesPlaybackTest implements InitYoutubeTest {
++    @Test
++    void elTwistDeLosRatoncitos() throws Exception {
++        checkPlayback("gqpgZBtUt78");
++    }
++
++    @Test
++    void standardVideo() throws Exception {
++        checkPlayback("jNQXAC9IVRw");
++    }
++
++    private void checkPlayback(final String id) throws Exception {
++        final var extractor = YouTube.getStreamExtractor("https://www.youtube.com/watch?v=" + id);
++        extractor.forceLocalization(new Localization("es", "ES"));
++        extractor.forceContentCountry(new ContentCountry("ES"));
++        extractor.fetchPage();
++        System.out.println(extractor.getName());
++        final var audio = extractor.getAudioStreams();
++        final var video = extractor.getVideoOnlyStreams();
++        assertTrue(!audio.isEmpty() && !video.isEmpty());
++        checkMedia(audio.get(0).getContent(), "audio/");
++        checkMedia(video.get(0).getContent(), "video/");
++    }
++
++    private void checkMedia(final String url, final String type) throws Exception {
++        final boolean producer = url.contains("c=IOS_PRODUCER");
++        checkRange(URI.create(url + "&rn=1&range=0-4095"), type, producer, 0);
++    }
++
++    private void checkRange(final URI uri, final String type, final boolean producer,
++                            final int redirects) throws Exception {
++        assertTrue(redirects < 6);
++        assertTrue("https".equals(uri.getScheme()) && uri.getHost().endsWith(".googlevideo.com"));
++        final var connection = (HttpURLConnection) uri.toURL().openConnection();
++        connection.setInstanceFollowRedirects(false);
++        connection.setConnectTimeout(15000);
++        connection.setReadTimeout(15000);
++        connection.setRequestProperty("User-Agent",
++                producer ? getIosProducerUserAgent() : getVisionOsUserAgent(null));
++        connection.setRequestMethod("POST");
++        connection.setDoOutput(true);
++        connection.setFixedLengthStreamingMode(2);
++        try {
++            try (var body = connection.getOutputStream()) {
++                body.write(new byte[] {0x78, 0});
++            }
++            System.out.printf("%s %d %s%n", producer ? "IOS_PRODUCER" : "VISIONOS",
++                    connection.getResponseCode(), connection.getContentType());
++            if (connection.getResponseCode() == 302) {
++                checkRange(uri.resolve(connection.getHeaderField("Location")), type, producer,
++                        redirects + 1);
++                return;
++            }
++            assertTrue(connection.getResponseCode() / 100 == 2);
++            assertTrue(connection.getContentType().startsWith(type));
++            try (var input = connection.getInputStream()) {
++                assertTrue(input.readNBytes(1024).length == 1024);
++            }
++        } finally {
++            connection.disconnect();
++        }
++    }
++}

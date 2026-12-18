@@ -1,3 +1,31 @@
+# NewPipe Ratones
+
+[Descargar el APK de Ratones para Android](https://github.com/galagauc/NewPipe/releases/download/v0.29.3-ratones.1/NewPipe-Ratones-0.29.3-r1.apk) · [Versiones del fork](https://github.com/galagauc/NewPipe/releases)
+
+Esta variante no oficial de [NewPipe v0.29.3](https://github.com/TeamNewPipe/NewPipe/releases/tag/v0.29.3) intenta reproducir los vídeos infantiles afectados por [la incidencia 14015](https://github.com/TeamNewPipe/NewPipe/issues/14015). Se instala como `org.schabi.newpipe.ratones` y guarda sus datos por separado. Abre **NewPipe Ratones** y busca «El Twist de los Ratoncitos» de El Reino Infantil. La aplicación da acceso al catálogo general de YouTube y carece de los controles parentales de YouTube Kids.
+
+El extractor usa el cliente habitual de NewPipe. Si YouTube devuelve un error genérico `UNPLAYABLE`, prueba una vez con `IOS_PRODUCER`. Conserva las comprobaciones de inicio de sesión, pago y restricciones identificables. La segunda vía puede ofrecer menos formatos y carecer de subtítulos. Los cambios de YouTube pueden afectar a la reproducción.
+
+Adaptación del [parche de Chris Esposito y colaboradores](https://github.com/whistlingwoods/NewPipeExtractor/commit/ad6b98c3b0458cbc8ed5dead9df8e94defd1730b) para NewPipeExtractor v0.27.1. El reproductor también usa el agente de usuario correspondiente al solicitar los datos multimedia.
+
+### Compilar y probar
+
+Usa Git Bash o una terminal compatible con POSIX, JDK 17 y 21 disponibles para Gradle y el SDK de Android 37.0. Ejecuta los comandos en una carpeta nueva. El script prepara `NewPipeExtractor` junto a `NewPipe` y aplica [el parche incluido](https://github.com/galagauc/NewPipe/blob/Ratones/ratones/NewPipeExtractor.patch).
+
+```sh
+git clone --branch Ratones https://github.com/galagauc/NewPipe.git
+cd NewPipe
+sh prepare-ratones.sh
+./gradlew :app:assembleRelease
+(cd ../NewPipeExtractor && ./gradlew :extractor:test --tests '*RatonesPlaybackTest')
+```
+
+La compilación genera un APK sin firmar en `app/build/outputs/apk/release/`. La prueba solicita a YouTube un fragmento de audio y otro de vídeo de «El Twist de los Ratoncitos» y «Me at the zoo» con la configuración de España.
+
+---
+
+## Documentación del proyecto original
+
 <p align="center"><a href="https://newpipe.net"><img src="/assets/new_pipe_icon_5.png" width="150"></a></p> 
 <h2 align="center"><b>NewPipe</b></h2>
 <h4 align="center">A libre lightweight streaming front-end for Android.</h4>
